@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#16a34a" />
+<title>Snap Calories — Photo Calorie & Macro Tracker</title>
+<style>
+  :root {
+    --green: #16a34a;
+    --green-deep: #15803d;
+    --green-soft: #dcfce7;
+    --protein: #ef4444;
+    --carbs: #f59e0b;
+    --fat: #3b82f6;
+    --ink: #1f2937;
+    --ink-soft: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 16px;
+    --nav-h: 64px;
+    --maxw: 640px;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --green-soft: #14351f;
+      --ink: #f3f4f6;
+      --ink-soft: #9ca3af;
+      --line: #2b3240;
+      --bg: #0f1115;
+      --card: #191c22;
+      --shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  }
+  button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  input, select, textarea { font-family: inherit; font-size: 16px; color: inherit; }
+
+  /* ---------- App shell ---------- */
+  header.app {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  header.app .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; }
+  header.app .brand .logo { font-size: 22px; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px;
+    display: grid; place-items: center; font-size: 20px;
+    background: var(--bg); border: 1px solid var(--line);
+  }
+  main { max-width: var(--maxw); margin: 0 auto; padding: 16px; }
+  .view { display: none; animation: fade .2s ease; }
+  .view.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px);} to {opacity:1; transform:none;} }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px; margin-bottom: 14px;
+  }
+  h2.section { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); margin-bottom: 10px; }
+  .muted { color: var(--ink-soft); }
+  .small { font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .space { justify-content: space-between; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 15px;
+    background: var(--green); color: #fff; width: 100%;
+    transition: transform .05s ease, filter .15s ease;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { filter: grayscale(.5) opacity(.6); cursor: not-allowed; }
+  .btn.secondary { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost { background: transparent; color: var(--green); font-weight: 700; }
+  .btn.danger { background: var(--danger); }
+  .btn.small { padding: 8px 12px; font-size: 13px; width: auto; }
+
+  /* ---------- Dashboard ring ---------- */
+  .ring-wrap { display: flex; align-items: center; gap: 18px; }
+  .ring { position: relative; width: 132px; height: 132px; flex: none; }
+  .ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .center .big { font-size: 26px; font-weight: 800; line-height: 1; }
+  .ring .center .lbl { font-size: 11px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; margin-top: 3px; }
+  .macros { flex: 1; display: grid; gap: 12px; min-width: 0; }
+  .macro .row { justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
+
+  /* ---------- Meal list ---------- */
+  .meal { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .meal:first-of-type { border-top: none; }
+  .meal .thumb { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: var(--bg); flex: none; display:grid; place-items:center; font-size:22px; }
+  .meal .info { flex: 1; min-width: 0; }
+  .meal .info .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meal .info .sub { font-size: 12px; color: var(--ink-soft); }
+  .meal .kcal { font-weight: 800; font-size: 15px; white-space: nowrap; }
+  .meal .x { color: var(--ink-soft); font-size: 18px; padding: 6px; }
+
+  /* ---------- Add / forms ---------- */
+  label.field { display: block; margin-bottom: 12px; }
+  label.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--ink-soft); }
+  .input, select.input, textarea.input {
+    width: 100%; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  }
+  textarea.input { resize: vertical; min-height: 64px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+  .dropzone {
+    border: 2px dashed var(--line); border-radius: var(--radius);
+    padding: 28px 16px; text-align: center; color: var(--ink-soft);
+    background: var(--card);
+  }
+  .dropzone .emoji { font-size: 40px; }
+  #preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius); background:#000; }
+
+  .num { width: 100%; text-align: right; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .item-row { display: grid; grid-template-columns: 1fr 62px 30px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .item-row input.name { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:var(--green-soft); color:var(--green-deep); font-size:12px; font-weight:700; }
+
+  /* ---------- Trends ---------- */
+  .toggle { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .toggle button { padding: 6px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--ink-soft); }
+  .toggle button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .stat { text-align: center; }
+  .stat .v { font-size: 22px; font-weight: 800; }
+  .stat .l { font-size: 11px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+  svg.chart { width: 100%; height: 180px; display: block; }
+  svg.chart text { fill: var(--ink-soft); font-size: 10px; }
+
+  /* ---------- Advice ---------- */
+  .advice-body { font-size: 15px; }
+  .advice-body h3 { font-size: 16px; margin: 14px 0 6px; }
+  .advice-body p { margin: 8px 0; }
+  .advice-body ul { margin: 8px 0 8px 20px; }
+  .advice-body li { margin: 4px 0; }
+  .advice-body strong { font-weight: 800; }
+
+  /* ---------- Bottom nav ---------- */
+  nav.tabs {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--card); border-top: 1px solid var(--line);
+    display: flex;
+  }
+  nav.tabs button {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 11px; font-weight: 600; color: var(--ink-soft);
+  }
+  nav.tabs button .ic { font-size: 22px; line-height: 1; }
+  nav.tabs button.on { color: var(--green); }
+
+  /* ---------- Modal ---------- */
+  .modal-back {
+    position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45);
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-back.open { display: flex; }
+  .modal {
+    background: var(--card); width: 100%; max-width: var(--maxw);
+    border-radius: 20px 20px 0 0; padding: 20px;
+    max-height: 90vh; overflow: auto;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 640px) {
+    .modal-back { align-items: center; }
+    .modal { border-radius: 20px; }
+  }
+  .modal h2 { font-size: 18px; margin-bottom: 14px; }
+
+  /* ---------- Spinner / toast ---------- */
+  .spin { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: rot .8s linear infinite; }
+  .spin.dark { border-color: var(--line); border-top-color: var(--green); }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  #toast {
+    position: fixed; bottom: calc(var(--nav-h) + 16px); left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 99px; font-size: 14px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: .25s; z-index: 60; max-width: 90vw; text-align:center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .empty { text-align: center; padding: 30px 10px; color: var(--ink-soft); }
+  .empty .emoji { font-size: 42px; display: block; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <div class="brand"><span class="logo">🥗</span> Snap Calories</div>
+  <button class="icon-btn" id="openSettings" title="Settings">⚙️</button>
+</header>
+
+<main>
+  <!-- ============ TODAY ============ -->
+  <section class="view active" id="view-today">
+    <div class="row space" style="margin-bottom:12px">
+      <div>
+        <div style="font-weight:800; font-size:20px" id="todayTitle">Today</div>
+        <div class="small muted" id="todayDate"></div>
+      </div>
+      <button class="btn small" id="quickAdd">＋ Add meal</button>
+    </div>
+
+    <div class="card">
+      <div class="ring-wrap">
+        <div class="ring" id="calRing"></div>
+        <div class="macros" id="macroBars"></div>
+      </div>
+    </div>
+
+    <h2 class="section">Meals</h2>
+    <div class="card" id="mealList"></div>
+  </section>
+
+  <!-- ============ ADD ============ -->
+  <section class="view" id="view-add">
+    <h2 class="section">Add a meal</h2>
+
+    <div class="card">
+      <input type="file" accept="image/*" capture="environment" id="fileInput" hidden />
+      <div id="dropWrap">
+        <button class="dropzone" id="dropzone" style="width:100%">
+          <div class="emoji">📸</div>
+          <div style="font-weight:700; color:var(--ink)">Take or choose a food photo</div>
+          <div class="small">Claude will estimate calories & macros</div>
+        </button>
+      </div>
+      <div id="previewWrap" hidden style="margin-top:12px">
+        <img id="preview" alt="meal preview" />
+        <div class="grid2" style="margin-top:12px">
+          <button class="btn secondary" id="retakeBtn">↺ Retake</button>
+          <button class="btn" id="analyzeBtn">✨ Analyze</button>
+        </div>
+      </div>
+      <div style="text-align:center; margin-top:12px">
+        <button class="btn ghost" id="manualBtn">or enter a meal manually</button>
+      </div>
+    </div>
+
+    <!-- editable result -->
+    <div id="resultCard" hidden>
+      <h2 class="section">Review & log</h2>
+      <div class="card">
+        <label class="field">
+          <span>Meal name</span>
+          <input class="input" id="rName" placeholder="e.g. Chicken salad" />
+        </label>
+
+        <div class="row space" style="margin-bottom:6px">
+          <span class="small muted" style="font-weight:600">Items</span>
+          <button class="btn ghost small" id="addItem" style="padding:2px 6px">＋ item</button>
+        </div>
+        <div id="itemsWrap"></div>
+
+        <div class="card" style="background:var(--bg); box-shadow:none; margin:12px 0 0">
+          <div class="row space"><span class="small muted" style="font-weight:700">TOTALS</span><span id="rConf" class="chip" hidden></span></div>
+          <div class="grid4" style="margin-top:10px">
+            <label class="field" style="margin:0"><span>Calories</span><input class="num" id="tCal" type="number" inputmode="decimal" /></label>
+            <label class="field" style="margin:0"><span style="color:var(--protein)">Protein</span><input class="num" id="tPro" type="number" inputmode="decimal" /></label>
+            <label class="field" style="margin:0"><span style="color:var(--carbs)">Carbs</span><input class="num" id="tCarb" type="number" inputmode="decimal" /></label>
+            <label class="field" style="margin:0"><span style="color:var(--fat)">Fat</span><input class="num" id="tFat" type="number" inputmode="decimal" /></label>
+          </div>
+        </div>
+
+        <label class="field" style="margin-top:12px">
+          <span>Note (optional)</span>
+          <textarea class="input" id="rNote" placeholder="Anything to remember…"></textarea>
+        </label>
+
+        <div class="small muted" id="rHint" hidden style="margin-bottom:10px"></div>
+        <button class="btn" id="logBtn">✔ Log it</button>
+        <button class="btn ghost" id="discardBtn" style="margin-top:6px">Discard</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRENDS ============ -->
+  <section class="view" id="view-trends">
+    <div class="row space" style="margin-bottom:12px">
+      <div style="font-weight:800; font-size:20px">Trends</div>
+      <div class="toggle" id="rangeToggle">
+        <button data-range="7" class="on">7 days</button>
+        <button data-range="30">30 days</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="grid4" id="trendStats" style="margin-bottom:14px"></div>
+      <svg class="chart" id="chart" viewBox="0 0 320 180" preserveAspectRatio="none"></svg>
+      <div class="small muted" style="text-align:center; margin-top:6px">Daily calories · dashed line = goal</div>
+    </div>
+    <div class="card">
+      <h2 class="section" style="margin:0 0 10px">Average macros / day</h2>
+      <div id="avgMacros"></div>
+    </div>
+  </section>
+
+  <!-- ============ ADVICE ============ -->
+  <section class="view" id="view-advice">
+    <div style="font-weight:800; font-size:20px; margin-bottom:4px">Personalized advice</div>
+    <div class="small muted" style="margin-bottom:14px">Claude reviews your recent logs and goals and gives tailored, practical suggestions.</div>
+    <div class="card">
+      <button class="btn" id="adviceBtn">💡 Get personalized advice</button>
+      <div class="small muted" id="adviceMeta" style="text-align:center; margin-top:10px"></div>
+    </div>
+    <div class="card" id="adviceCard" hidden>
+      <div class="advice-body" id="adviceBody"></div>
+    </div>
+    <div class="small muted" style="text-align:center; padding:0 10px">Not medical advice. For general wellness only.</div>
+  </section>
+</main>
+
+<!-- ============ BOTTOM NAV ============ -->
+<nav class="tabs" id="tabs">
+  <button data-tab="today" class="on"><span class="ic">🏠</span>Today</button>
+  <button data-tab="add"><span class="ic">📷</span>Add</button>
+  <button data-tab="trends"><span class="ic">📈</span>Trends</button>
+  <button data-tab="advice"><span class="ic">💡</span>Advice</button>
+</nav>
+
+<!-- ============ SETTINGS MODAL ============ -->
+<div class="modal-back" id="settingsBack">
+  <div class="modal">
+    <div class="row space"><h2>Settings</h2><button class="icon-btn" id="closeSettings">✕</button></div>
+
+    <h2 class="section">Claude API</h2>
+    <label class="field">
+      <span>Anthropic API key</span>
+      <input class="input" id="sKey" type="password" placeholder="sk-ant-…" autocomplete="off" />
+    </label>
+    <div class="small muted" style="margin:-6px 0 12px">Stored only in this browser (localStorage). Used to call Claude directly. <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:var(--green); font-weight:700">Get a key ↗</a></div>
+    <label class="field">
+      <span>Model</span>
+      <select class="input" id="sModel">
+        <option value="claude-sonnet-5">Sonnet 5 — balanced (recommended)</option>
+        <option value="claude-haiku-4-5-20251001">Haiku 4.5 — fast & cheap</option>
+        <option value="claude-opus-4-8">Opus 4.8 — most detailed</option>
+      </select>
+    </label>
+
+    <h2 class="section" style="margin-top:8px">Daily goals</h2>
+    <div class="grid2">
+      <label class="field"><span>Calories</span><input class="input" id="gCal" type="number" inputmode="numeric" /></label>
+      <label class="field"><span>Protein (g)</span><input class="input" id="gPro" type="number" inputmode="numeric" /></label>
+      <label class="field"><span>Carbs (g)</span><input class="input" id="gCarb" type="number" inputmode="numeric" /></label>
+      <label class="field"><span>Fat (g)</span><input class="input" id="gFat" type="number" inputmode="numeric" /></label>
+    </div>
+
+    <button class="btn" id="saveSettings" style="margin-top:6px">Save</button>
+    <div class="grid2" style="margin-top:10px">
+      <button class="btn secondary small" id="exportBtn" style="width:100%">⬇ Export data</button>
+      <button class="btn secondary small danger" id="clearBtn" style="width:100%; background:transparent; color:var(--danger); border-color:var(--danger)">Clear all data</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------- storage ----------------
+  const K = { logs: "ct.logs", goals: "ct.goals", settings: "ct.settings", advice: "ct.advice" };
+  const DEFAULT_GOALS = { calories: 2000, protein: 130, carbs: 220, fat: 65 };
+  const DEFAULT_SETTINGS = { apiKey: "", model: "claude-sonnet-5" };
+
+  const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch { return fb; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  let logs = load(K.logs, []);
+  let goals = Object.assign({}, DEFAULT_GOALS, load(K.goals, {}));
+  let settings = Object.assign({}, DEFAULT_SETTINGS, load(K.settings, {}));
+
+  // ---------------- helpers ----------------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const num = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+  const round = (n) => Math.round(num(n));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const dateKey = (d = new Date()) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+  const todayKey = () => dateKey();
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------------- navigation ----------------
+  function showTab(tab) {
+    $$(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + tab));
+    $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+    if (tab === "today") renderToday();
+    if (tab === "trends") renderTrends();
+    if (tab === "advice") renderAdviceMeta();
+    window.scrollTo(0, 0);
+  }
+  $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); });
+  $("#quickAdd").addEventListener("click", () => showTab("add"));
+
+  // ---------------- TODAY ----------------
+  function sumFor(key) {
+    return logs.filter(l => l.dateKey === key).reduce((a, l) => {
+      a.calories += num(l.calories); a.protein += num(l.protein); a.carbs += num(l.carbs); a.fat += num(l.fat); return a;
+    }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+  }
+
+  function ringSVG(pct) {
+    const r = 56, c = 2 * Math.PI * r, off = c * (1 - Math.min(pct, 1));
+    const over = pct > 1;
+    return `<svg viewBox="0 0 132 132" width="132" height="132">
+      <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/>
+      <circle cx="66" cy="66" r="${r}" fill="none" stroke="${over ? 'var(--danger)' : 'var(--green)'}" stroke-width="12"
+        stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"
+        transform="rotate(-90 66 66)"/>
+    </svg>`;
+  }
+
+  function macroBar(label, val, goal, color) {
+    const pct = goal > 0 ? val / goal : 0;
+    return `<div class="macro">
+      <div class="row space"><span style="color:${color}">${label}</span><span class="muted">${round(val)} / ${round(goal)} g</span></div>
+      <div class="bar"><span style="width:${Math.min(pct, 1) * 100}%; background:${color}"></span></div>
+    </div>`;
+  }
+
+  function renderToday() {
+    const d = new Date();
+    $("#todayDate").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    const t = sumFor(todayKey());
+    const calPct = goals.calories > 0 ? t.calories / goals.calories : 0;
+    const remain = round(goals.calories - t.calories);
+    $("#calRing").innerHTML = ringSVG(calPct) +
+      `<div class="center"><div class="big">${round(t.calories)}</div><div class="lbl">${remain >= 0 ? remain + " left" : Math.abs(remain) + " over"}</div></div>`;
+    $("#macroBars").innerHTML =
+      macroBar("Protein", t.protein, goals.protein, "var(--protein)") +
+      macroBar("Carbs", t.carbs, goals.carbs, "var(--carbs)") +
+      macroBar("Fat", t.fat, goals.fat, "var(--fat)");
+
+    const meals = logs.filter(l => l.dateKey === todayKey()).sort((a, b) => b.ts - a.ts);
+    const list = $("#mealList");
+    if (!meals.length) {
+      list.innerHTML = `<div class="empty"><span class="emoji">🍽️</span>No meals logged yet today.<br><span class="small">Tap “Add meal” to snap your first one.</span></div>`;
+      return;
+    }
+    list.innerHTML = meals.map(m => `
+      <div class="meal">
+        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">` : "🍴"}</div>
+        <div class="info">
+          <div class="name">${esc(m.name || "Meal")}</div>
+          <div class="sub">P ${round(m.protein)} · C ${round(m.carbs)} · F ${round(m.fat)} g${m.time ? " · " + m.time : ""}</div>
+        </div>
+        <div class="kcal">${round(m.calories)}</div>
+        <button class="x" data-del="${m.id}" title="Delete">✕</button>
+      </div>`).join("");
+    $$("[data-del]", list).forEach(b => b.addEventListener("click", () => {
+      if (confirm("Delete this meal?")) { logs = logs.filter(l => l.id !== b.dataset.del); save(K.logs, logs); renderToday(); toast("Meal deleted"); }
+    }));
+  }
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  // ---------------- ADD: image handling ----------------
+  const fileInput = $("#fileInput");
+  let currentImage = null; // { dataUrl, media_type, b64 } downscaled JPEG for API + preview
+
+  $("#dropzone").addEventListener("click", () => fileInput.click());
+  $("#retakeBtn").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => { const f = e.target.files[0]; if (f) processImage(f); fileInput.value = ""; });
+
+  function processImage(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1024;
+        let { width: w, height: h } = img;
+        if (w > max || h > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        const dataUrl = cv.toDataURL("image/jpeg", 0.8);
+        currentImage = { dataUrl, media_type: "image/jpeg", b64: dataUrl.split(",")[1] };
+        // small thumbnail for storage
+        const tc = document.createElement("canvas"); const ts = 120; const s2 = ts / Math.max(w, h);
+        tc.width = Math.round(w * s2); tc.height = Math.round(h * s2);
+        tc.getContext("2d").drawImage(img, 0, 0, tc.width, tc.height);
+        currentImage.thumb = tc.toDataURL("image/jpeg", 0.6);
+        $("#preview").src = dataUrl;
+        $("#dropWrap").hidden = true;
+        $("#previewWrap").hidden = false;
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetAdd() {
+    currentImage = null;
+    $("#dropWrap").hidden = false;
+    $("#previewWrap").hidden = true;
+    $("#resultCard").hidden = true;
+    $("#preview").src = "";
+  }
+  $("#retakeBtn").addEventListener("click", () => { /* handled by fileInput click */ });
+
+  // ---------------- Claude API ----------------
+  async function callClaude(body) {
+    if (!settings.apiKey) { openSettings(); throw new Error("Add your Anthropic API key in Settings first."); }
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": settings.apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let detail = "";
+      try { const j = await res.json(); detail = j.error && j.error.message ? j.error.message : JSON.stringify(j); } catch { detail = await res.text(); }
+      throw new Error(`Claude API error (${res.status}): ${detail}`);
+    }
+    const data = await res.json();
+    return (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+  }
+
+  function extractJSON(text) {
+    if (!text) return null;
+    let t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+    const a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a === -1 || b === -1) return null;
+    try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+  }
+
+  const ANALYZE_SYSTEM = "You are a nutrition estimator. Given a photo of food, identify the items and estimate nutrition. Respond with ONLY a JSON object, no prose, no markdown. Schema: {\"name\": string, \"items\": [{\"name\": string, \"quantity\": string, \"calories\": number, \"protein_g\": number, \"carbs_g\": number, \"fat_g\": number}], \"totals\": {\"calories\": number, \"protein_g\": number, \"carbs_g\": number, \"fat_g\": number}, \"confidence\": \"low\"|\"medium\"|\"high\", \"notes\": string}. Estimate realistic portion sizes from visual cues. If the image is not food, set name to \"Not food\" and all numbers to 0.";
+
+  async function analyze() {
+    if (!currentImage) return;
+    const btn = $("#analyzeBtn"); const orig = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Analyzing…`;
+    try {
+      const text = await callClaude({
+        model: settings.model, max_tokens: 1024,
+        system: ANALYZE_SYSTEM,
+        messages: [{ role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: currentImage.media_type, data: currentImage.b64 } },
+          { type: "text", text: "Analyze this meal and return the JSON described in the system prompt." }
+        ]}]
+      });
+      const data = extractJSON(text);
+      if (!data) { toast("Couldn't read the estimate — try again or enter manually."); return; }
+      populateResult(data);
+    } catch (err) {
+      toast(err.message.slice(0, 120));
+    } finally {
+      btn.disabled = false; btn.innerHTML = orig;
+    }
+  }
+  $("#analyzeBtn").addEventListener("click", analyze);
+
+  // ---------------- result editor ----------------
+  function itemRow(it) {
+    it = it || { name: "", calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+    const div = document.createElement("div");
+    div.className = "card";
+    div.style.cssText = "background:var(--bg); box-shadow:none; padding:10px; margin-bottom:8px";
+    div.innerHTML = `
+      <input class="name input" style="margin-bottom:8px" value="${esc(it.name)}" placeholder="Item name"/>
+      <div class="grid4">
+        <label class="field" style="margin:0"><span>Cal</span><input class="num i-cal" type="number" inputmode="decimal" value="${round(it.calories)}"/></label>
+        <label class="field" style="margin:0"><span style="color:var(--protein)">P</span><input class="num i-pro" type="number" inputmode="decimal" value="${round(it.protein_g)}"/></label>
+        <label class="field" style="margin:0"><span style="color:var(--carbs)">C</span><input class="num i-carb" type="number" inputmode="decimal" value="${round(it.carbs_g)}"/></label>
+        <label class="field" style="margin:0"><span style="color:var(--fat)">F</span><input class="num i-fat" type="number" inputmode="decimal" value="${round(it.fat_g)}"/></label>
+      </div>
+      <button class="btn ghost small i-del" style="width:auto; padding:2px 6px; margin-top:6px; color:var(--danger)">Remove item</button>`;
+    div.querySelector(".i-del").addEventListener("click", () => { div.remove(); recalcTotals(); });
+    $$(".num, .name", div).forEach(i => i.addEventListener("input", recalcTotals));
+    return div;
+  }
+
+  function recalcTotals() {
+    let c = 0, p = 0, cb = 0, f = 0;
+    $$("#itemsWrap > .card").forEach(r => {
+      c += num($(".i-cal", r).value); p += num($(".i-pro", r).value);
+      cb += num($(".i-carb", r).value); f += num($(".i-fat", r).value);
+    });
+    if ($$("#itemsWrap > .card").length) {
+      $("#tCal").value = round(c); $("#tPro").value = round(p); $("#tCarb").value = round(cb); $("#tFat").value = round(f);
+    }
+  }
+
+  function populateResult(data) {
+    const t = data.totals || {};
+    $("#rName").value = data.name || (data.items && data.items[0] && data.items[0].name) || "";
+    const wrap = $("#itemsWrap"); wrap.innerHTML = "";
+    (data.items || []).forEach(it => wrap.appendChild(itemRow(it)));
+    $("#tCal").value = round(t.calories != null ? t.calories : 0);
+    $("#tPro").value = round(t.protein_g != null ? t.protein_g : 0);
+    $("#tCarb").value = round(t.carbs_g != null ? t.carbs_g : 0);
+    $("#tFat").value = round(t.fat_g != null ? t.fat_g : 0);
+    if (!(data.items || []).length) recalcTotals(); else recalcTotals();
+    const conf = $("#rConf");
+    if (data.confidence) { conf.hidden = false; conf.textContent = data.confidence + " confidence"; } else conf.hidden = true;
+    const hint = $("#rHint");
+    if (data.notes) { hint.hidden = false; hint.textContent = "💬 " + data.notes; } else hint.hidden = true;
+    $("#rNote").value = "";
+    $("#resultCard").hidden = false;
+    $("#resultCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("#addItem").addEventListener("click", () => { $("#itemsWrap").appendChild(itemRow()); });
+
+  $("#manualBtn").addEventListener("click", () => {
+    currentImage = null;
+    populateResult({ name: "", items: [], totals: {}, confidence: "", notes: "" });
+  });
+
+  $("#logBtn").addEventListener("click", () => {
+    const entry = {
+      id: uid(), ts: Date.now(), dateKey: todayKey(),
+      time: new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+      name: $("#rName").value.trim() || "Meal",
+      calories: round($("#tCal").value), protein: round($("#tPro").value),
+      carbs: round($("#tCarb").value), fat: round($("#tFat").value),
+      note: $("#rNote").value.trim(),
+      items: $$("#itemsWrap > .card").map(r => ({
+        name: $(".name", r).value.trim(), calories: round($(".i-cal", r).value),
+        protein_g: round($(".i-pro", r).value), carbs_g: round($(".i-carb", r).value), fat_g: round($(".i-fat", r).value)
+      })),
+      thumb: currentImage ? currentImage.thumb : null
+    };
+    logs.push(entry); save(K.logs, logs);
+    resetAdd(); toast("Meal logged ✔"); showTab("today");
+  });
+  $("#discardBtn").addEventListener("click", resetAdd);
+
+  // ---------------- TRENDS ----------------
+  let trendRange = 7;
+  $("#rangeToggle").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    trendRange = parseInt(b.dataset.range, 10);
+    $$("#rangeToggle button").forEach(x => x.classList.toggle("on", x === b));
+    renderTrends();
+  });
+
+  function renderTrends() {
+    const days = [];
+    for (let i = trendRange - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(dateKey(d)); }
+    const perDay = days.map(k => sumFor(k));
+    const loggedDays = perDay.filter(x => x.calories > 0);
+    const avg = (arr, f) => loggedDays.length ? Math.round(arr.reduce((a, x) => a + f(x), 0) / loggedDays.length) : 0;
+
+    $("#trendStats").innerHTML = `
+      <div class="stat"><div class="v">${avg(loggedDays, x => x.calories)}</div><div class="l">avg kcal</div></div>
+      <div class="stat"><div class="v" style="color:var(--protein)">${avg(loggedDays, x => x.protein)}</div><div class="l">protein</div></div>
+      <div class="stat"><div class="v" style="color:var(--carbs)">${avg(loggedDays, x => x.carbs)}</div><div class="l">carbs</div></div>
+      <div class="stat"><div class="v" style="color:var(--fat)">${avg(loggedDays, x => x.fat)}</div><div class="l">fat</div></div>`;
+
+    // chart
+    const W = 320, H = 180, padB = 20, padT = 10, padX = 6;
+    const maxV = Math.max(goals.calories, ...perDay.map(d => d.calories), 1) * 1.1;
+    const bw = (W - padX * 2) / days.length;
+    const y = v => H - padB - (v / maxV) * (H - padB - padT);
+    let bars = "", labels = "";
+    perDay.forEach((d, i) => {
+      const x = padX + i * bw;
+      const h = Math.max(0, H - padB - y(d.calories));
+      const over = goals.calories > 0 && d.calories > goals.calories;
+      bars += `<rect x="${x + bw * 0.15}" y="${y(d.calories)}" width="${bw * 0.7}" height="${h}" rx="3" fill="${d.calories ? (over ? 'var(--danger)' : 'var(--green)') : 'var(--line)'}"><title>${days[i]}: ${Math.round(d.calories)} kcal</title></rect>`;
+      if (trendRange <= 7 || i % 5 === 0) {
+        const lbl = new Date(days[i]).toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
+        labels += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${lbl}</text>`;
+      }
+    });
+    const goalY = y(goals.calories);
+    const goalLine = goals.calories > 0 ? `<line x1="${padX}" y1="${goalY}" x2="${W - padX}" y2="${goalY}" stroke="var(--ink-soft)" stroke-width="1" stroke-dasharray="4 4"/>` : "";
+    $("#chart").innerHTML = bars + goalLine + labels;
+
+    // avg macro bars
+    const mA = { protein: avg(loggedDays, x => x.protein), carbs: avg(loggedDays, x => x.carbs), fat: avg(loggedDays, x => x.fat) };
+    $("#avgMacros").innerHTML =
+      macroBar("Protein", mA.protein, goals.protein, "var(--protein)") +
+      macroBar("Carbs", mA.carbs, goals.carbs, "var(--carbs)") +
+      macroBar("Fat", mA.fat, goals.fat, "var(--fat)");
+    if (!loggedDays.length) $("#avgMacros").innerHTML = `<div class="empty small">No data in this range yet.</div>`;
+  }
+
+  // ---------------- ADVICE ----------------
+  function renderAdviceMeta() {
+    const cached = load(K.advice, null);
+    const meta = $("#adviceMeta");
+    if (cached && cached.text) {
+      $("#adviceCard").hidden = false;
+      $("#adviceBody").innerHTML = mdToHtml(cached.text);
+      meta.textContent = "Last generated " + new Date(cached.ts).toLocaleString();
+      $("#adviceBtn").textContent = "🔄 Refresh advice";
+    } else {
+      meta.textContent = "";
+    }
+  }
+
+  function buildAdviceSummary() {
+    const days = 14, lines = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i); const k = dateKey(d);
+      const dayLogs = logs.filter(l => l.dateKey === k);
+      if (!dayLogs.length) continue;
+      const s = sumFor(k);
+      const meals = dayLogs.map(m => m.name).join(", ");
+      lines.push(`${k}: ${Math.round(s.calories)} kcal (P${Math.round(s.protein)}/C${Math.round(s.carbs)}/F${Math.round(s.fat)}) — ${meals}`);
+    }
+    return lines.join("\n") || "No meals logged yet.";
+  }
+
+  async function getAdvice() {
+    const btn = $("#adviceBtn"); const orig = btn.innerHTML;
+    const summary = buildAdviceSummary();
+    if (summary === "No meals logged yet.") { toast("Log a few meals first, then ask for advice."); return; }
+    btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Thinking…`;
+    try {
+      const text = await callClaude({
+        model: settings.model, max_tokens: 1024,
+        system: "You are a friendly, practical nutrition coach. Give concise, specific, actionable advice based on the user's logged intake versus their goals. Use short markdown: a one-line summary, then 3-5 bullet points, then one encouraging closing line. Be concrete about foods and macros. Do NOT give medical advice or discuss medical conditions; keep it general wellness.",
+        messages: [{ role: "user", content: [{ type: "text", text:
+          `My daily goals: ${goals.calories} kcal, ${goals.protein}g protein, ${goals.carbs}g carbs, ${goals.fat}g fat.\n\nMy recent daily intake:\n${summary}\n\nGive me personalized advice to hit my goals.` }] }]
+      });
+      save(K.advice, { ts: Date.now(), text });
+      renderAdviceMeta();
+      toast("Advice ready 💡");
+    } catch (err) {
+      toast(err.message.slice(0, 120));
+    } finally {
+      btn.disabled = false; btn.innerHTML = orig; renderAdviceMeta();
+    }
+  }
+  $("#adviceBtn").addEventListener("click", getAdvice);
+
+  // minimal markdown → html (headings, bold, bullets, paragraphs)
+  function mdToHtml(md) {
+    const lines = String(md).split("\n"); let html = "", inList = false;
+    const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+    for (let raw of lines) {
+      const line = raw.trim();
+      if (/^[-*]\s+/.test(line)) { if (!inList) { html += "<ul>"; inList = true; } html += "<li>" + inline(line.replace(/^[-*]\s+/, "")) + "</li>"; continue; }
+      if (inList) { html += "</ul>"; inList = false; }
+      if (!line) continue;
+      if (/^###\s+/.test(line)) html += "<h3>" + inline(line.replace(/^###\s+/, "")) + "</h3>";
+      else if (/^##\s+/.test(line)) html += "<h3>" + inline(line.replace(/^##\s+/, "")) + "</h3>";
+      else html += "<p>" + inline(line) + "</p>";
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  // ---------------- SETTINGS ----------------
+  function openSettings() {
+    $("#sKey").value = settings.apiKey; $("#sModel").value = settings.model;
+    $("#gCal").value = goals.calories; $("#gPro").value = goals.protein; $("#gCarb").value = goals.carbs; $("#gFat").value = goals.fat;
+    $("#settingsBack").classList.add("open");
+  }
+  function closeSettings() { $("#settingsBack").classList.remove("open"); }
+  $("#openSettings").addEventListener("click", openSettings);
+  $("#closeSettings").addEventListener("click", closeSettings);
+  $("#settingsBack").addEventListener("click", e => { if (e.target.id === "settingsBack") closeSettings(); });
+
+  $("#saveSettings").addEventListener("click", () => {
+    settings = { apiKey: $("#sKey").value.trim(), model: $("#sModel").value };
+    goals = { calories: round($("#gCal").value) || DEFAULT_GOALS.calories, protein: round($("#gPro").value), carbs: round($("#gCarb").value), fat: round($("#gFat").value) };
+    save(K.settings, settings); save(K.goals, goals);
+    closeSettings(); renderToday(); toast("Settings saved");
+  });
+
+  $("#exportBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ logs, goals, exportedAt: new Date().toISOString() }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "snap-calories-" + todayKey() + ".json"; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $("#clearBtn").addEventListener("click", () => {
+    if (confirm("Delete ALL logged meals and advice? This cannot be undone. (Goals & API key are kept.)")) {
+      logs = []; save(K.logs, logs); localStorage.removeItem(K.advice);
+      renderToday(); renderAdviceMeta(); closeSettings(); toast("All meal data cleared");
+    }
+  });
+
+  // ---------------- init ----------------
+  renderToday();
+  if (!settings.apiKey) setTimeout(() => toast("👋 Add your Anthropic API key in Settings to analyze photos"), 600);
+})();
+</script>
+</body>
+</html>
